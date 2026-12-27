@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- 外圈：全景球 -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4.5"
+        android:fillColor="#00000000"
+        android:pathData="M54,27 A27,27 0 1,1 53.9,27 Z"/>
+    <!-- 经纬线 -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="3"
+        android:fillColor="#00000000"
+        android:pathData="M27,54 L81,54 M54,27 C42,38 42,70 54,81 M54,27 C66,38 66,70 54,81"/>
+    <!-- 中心管道节点 -->
+    <path android:fillColor="#FFD08A"
+        android:pathData="M49,49 h10 v10 h-10 z"/>
+</vector>
