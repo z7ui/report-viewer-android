@@ -1,0 +1,159 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>服务报告本地查看器</title>
+<script src="krpano/tour.js"></script>
+<style>
+:root{--ink:#12212e;--ink2:#4a5a66;--line:#e0e7ee;--bg:#f4f7fa;--card:#fff;--blue:#0b6e77}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--blue);color:#fff;padding:16px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0}header .sub{opacity:.85;font-size:13px}header .sp{flex:1}
+button,label.btn{background:#fff;color:var(--blue);border:0;border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer;font-weight:600}
+label.btn:hover{background:#e6f4f5}
+nav{display:flex;gap:2px;background:var(--card);border-bottom:1px solid var(--line);padding:0 12px;justify-content:space-between}
+nav button{background:transparent;color:var(--ink2);border-radius:0;border-bottom:3px solid transparent;padding:11px 8px;font-size:13px;white-space:nowrap}
+nav button.on{color:var(--blue);border-bottom-color:var(--blue)}
+main{max-width:1200px;margin:20px auto;padding:0 20px}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border-radius:10px;padding:18px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 12px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+th{width:170px;color:var(--ink2);background:#fafcfd;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+figure{margin:0;background:var(--card);border-radius:8px;overflow:hidden;cursor:zoom-in}
+figure img{display:block;width:100%;height:180px;object-fit:cover}
+figcaption{padding:8px 10px;font-size:12px;color:var(--ink2)}
+#panoWrap{position:relative;width:100%;height:calc(100vh - 90px);min-height:420px}
+#stage{width:100%;height:100%;background:#0c1620;border-radius:10px;overflow:hidden;position:relative}
+#krpanoBox{width:100%;height:100%}
+#panoList{position:absolute;left:12px;right:12px;bottom:12px;z-index:6;display:flex;gap:6px;overflow-x:auto;padding:6px;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.16);border-radius:10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#panoList::-webkit-scrollbar{display:none}
+#panoList button{flex:none;white-space:nowrap;text-align:center;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.2);margin:0;padding:7px 12px;border-radius:16px;font-size:12px;backdrop-filter:blur(4px)}
+#panoList button.on{background:rgba(11,110,119,.92);border-color:#fff;color:#fff;font-weight:600}
+#panoTip{position:absolute;left:14px;top:14px;color:#fff;background:rgba(0,0,0,.45);padding:6px 10px;border-radius:6px;font-size:12px;pointer-events:none;z-index:5}
+pre{background:#0f1b26;color:#dbe7f0;padding:14px;border-radius:8px;overflow:auto;max-height:460px;font-size:12px;white-space:pre-wrap;word-break:break-all}
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:99;flex-direction:column}
+#lightbox.on{display:flex}#lightbox img{max-width:94vw;max-height:86vh;object-fit:contain}
+#lightbox .cap{color:#fff;padding:10px;font-size:13px}
+</style></head><body>
+<header style="display:none"><h1>服务报告本地查看器</h1><span class="sub">离线数据，不依赖小程序</span><span class="sp"></span>
+<label class="btn" style="display:none">导入原始数据文件夹<input type="file" id="importDir" webkitdirectory multiple hidden></label>
+</header>
+<nav><button class="on" data-t="info">服务信息</button><button data-t="photos">现场照片</button><button data-t="pano">360° 全景</button><button data-t="raw">原始数据</button></nav>
+<main>
+<section id="info" class="on"><div class="card"><h2>工单信息</h2><table id="infoTable"></table></div>
+<div class="card"><h2>服务记录</h2><table id="recTable"></table></div></section>
+<section id="photos"><div class="card"><h2>现场照片（打压测试）</h2><div class="grid" id="pGrid"></div></div>
+<div class="card"><h2>额外原图（服务单 / 质保承诺）</h2><div class="grid" id="eGrid"></div></div></section>
+<section id="pano"><div id="panoWrap"><div id="stage"><div id="krpanoBox"></div><div id="panoTip">拖动旋转 · 滚轮缩放</div><div id="panoList"></div></div></div></section>
+<section id="raw"><div class="card"><h2>原始 JSON</h2>
+<button onclick="dl('ticket.json')">ticket.json</button>
+<button onclick="dl('pressure_component.json')">pressure_component.json</button>
+<button onclick="dl('album_info.json')">album_info.json</button>
+<button onclick="dl('satisfaction.json')">satisfaction.json</button>
+<pre id="rawPre"></pre></div></section>
+</main>
+<div id="lightbox"><img id="lbImg"><div class="cap" id="lbCap"></div></div>
+<script id="data-ticket" type="application/json">{"success": true, "data": {"records": [], "pressureData": "{}"}}</script>
+<script id="data-comp" type="application/json">{"success": true, "data": {"list": [{"dataJson": {"pc": []}}]}}</script>
+<script id="data-album" type="application/json">{"webAlbumInfo": {"webAlbumPictureInfoList": []}}</script>
+<script id="data-satis" type="application/json">{}</script>
+<script>
+const $ = s => document.querySelector(s);
+let DATA={ticket:JSON.parse($('#data-ticket').textContent),comp:JSON.parse($('#data-comp').textContent),album:JSON.parse($('#data-album').textContent),satis:JSON.parse($('#data-satis').textContent)};
+let PHOTOS=[], EXTRA=[];
+let PANOS=[], krpanoCur=null, curPano=0;
+const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function renderInfo(){
+  const t=DATA.ticket.data, c=DATA.comp.data.list[0].dataJson.pc;
+  const pd=JSON.parse(t.pressureData||'{}'), pc={}; c.forEach(x=>pc[x.label]=x.value);
+  const rows=[['工单编号',t.ticketCode],['服务类型',t.serviceTypeName],['工单状态',t.ticketStatus],
+    ['服务市场',t.marketName+' / '+t.orgName],['地址',t.area+' '+t.garden+' '+t.building],
+    ['业主',t.ownerName+' '+t.ownerMobile],['服务专员',t.handlerName+' '+t.handlerPhone],
+    ['服务开始',t.startTime],['签到',t.signTime],['完成',t.endDate],
+    ['自然水压',pc['自然水压']],['试压压力',pc['试压压力']],['保压时间',pc['保压时间']+' 分钟'],
+    ['保压压力',pc['保压压力']],['压力下降',pc['压力下降']],['试压结论',pc['是否合格']],
+    ['智能仪记录',pd.startPressure+' → '+pd.endPressure+' / '+pd.result],
+    ['经纬度',t.longitude+', '+t.latitude]];
+  $('#infoTable').innerHTML=rows.map(r=>'<tr><th>'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('');
+  $('#recTable').innerHTML='<tr><th>时间</th><th>节点</th><th>执行人</th><th>说明</th></tr>'+
+    (t.records||[]).map(r=>'<tr><td>'+esc(r.createTime)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.executor)+'</td><td>'+esc(r.description)+'</td></tr>').join('');
+  $('#rawPre').textContent=JSON.stringify({ticket:DATA.ticket,pressure_component:DATA.comp,album_info:DATA.album,satisfaction:DATA.satis},null,2);
+}
+function lightbox(src,cap){$('#lbImg').src=src;$('#lbCap').textContent=cap;$('#lightbox').classList.add('on')}
+$('#lightbox').onclick=()=>$('#lightbox').classList.remove('on');
+function renderPhotos(){
+  $('#pGrid').innerHTML=PHOTOS.map(p=>'<figure data-src="'+esc(p)+'"><img src="'+esc(p)+'" loading="lazy"><figcaption>'+esc(p.split('/').pop())+'</figcaption></figure>').join('');
+  $('#eGrid').innerHTML=EXTRA.map(p=>'<figure data-src="'+esc(p)+'"><img src="'+esc(p)+'" loading="lazy"><figcaption>'+esc(p.split('/').pop())+'</figcaption></figure>').join('');
+  document.querySelectorAll('figure').forEach(f=>f.onclick=()=>lightbox(f.dataset.src,f.querySelector('figcaption').textContent));
+}
+function buildPanoList(){
+  const a=DATA.album.webAlbumInfo;
+  PANOS=a.webAlbumPictureInfoList.map(p=>({title:p.sortIndex+'. '+p.picTitle,xml:'xml/'+String(p.sortIndex).padStart(2,'0')+'.xml'}));
+  $('#panoList').innerHTML=PANOS.map((p,i)=>'<button class="'+(i===0?'on':'')+'" data-i="'+i+'">'+esc(p.title)+'</button>').join('');
+  $('#panoList').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    $('#panoList').querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');showPano(+b.dataset.i)});
+}
+function showPano(i){
+  curPano=i;
+  if($('#pano').style.display==='none') return;
+  const p=PANOS[i]; if(!p) return;
+  const box=$('#krpanoBox');
+  if(krpanoCur){try{removepano('reportPano')}catch(e){} box.innerHTML=''}
+  krpanoCur=null;
+  embedpano({id:'reportPano',target:'krpanoBox',xml:p.xml,html5:true,passQueryParameters:false,
+    onready:k=>{krpanoCur=k}});
+}
+function dl(name){
+  const d=name==='ticket.json'?DATA.ticket:name==='pressure_component.json'?DATA.comp:name==='album_info.json'?DATA.album:DATA.satis;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.download=name;a.click();
+}
+$('#importDir').onchange=async e=>{
+  const files=[...e.target.files],by={}; files.forEach(f=>by[f.name]=f);
+  const read=async n=>by[n]?JSON.parse(await by[n].text()):null;
+  const t=await read('ticket.json'),c=await read('pressure_component.json'),a=await read('album_info.json'),s=await read('satisfaction.json');
+  if(!t||!a){alert('未找到 ticket.json 或 album_info.json');return}
+  DATA={ticket:t,comp:c||DATA.comp,album:a,satis:s||DATA.satis};
+  const url=f=>URL.createObjectURL(f);
+  PHOTOS=files.filter(f=>f.webkitRelativePath.startsWith('report/photos/')).sort((x,y)=>x.name.localeCompare(y.name)).map(url);
+  EXTRA=files.filter(f=>f.webkitRelativePath.startsWith('report/extra/')).sort((x,y)=>x.name.localeCompare(y.name)).map(url);
+  const pm={};
+  files.filter(f=>f.webkitRelativePath.includes('/panorama/')).forEach(f=>{
+    const part=f.webkitRelativePath.split('/panorama/')[1], [dir,file]=part.split('/');
+    pm[dir+'|'+file.replace('.jpg','')]=url(f);
+  });
+  const dirs=[...new Set(Object.keys(pm).map(k=>k.split('|')[0]))].sort();
+  PANOS=dirs.map(d=>{
+    const F=k=>pm[d+'|pano_'+k];
+    const xml='<krpano><view hlookat="0" vlookat="0" fov="90"/><image>'+
+      [['f','front'],['b','back'],['l','left'],['r','right'],['u','up'],['d','down']]
+        .map(([k,tag])=>'<'+tag+' url="'+F(k)+'"/>').join('')+'</image></krpano>';
+    return {title:d,xml:URL.createObjectURL(new Blob([xml],{type:'text/xml'}))};
+  });
+  $('#panoList').innerHTML=PANOS.map((p,i)=>'<button class="'+(i===0?'on':'')+'" data-i="'+i+'">'+esc(p.title)+'</button>').join('');
+  $('#panoList').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    $('#panoList').querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');showPano(+b.dataset.i)});
+  renderInfo();renderPhotos();curPano=0;
+  if($('#pano').style.display!=='none')showPano(0);
+  alert('导入完成：'+PANOS.length+' 个全景断点，'+PHOTOS.length+' 张现场照');
+};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('section').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');$('#'+b.dataset.t).classList.add('on');
+  if(b.dataset.t==='pano')showPano(curPano);
+});
+Promise.all([
+  fetch('report/ticket.json').then(r=>r.json()),
+  fetch('report/pressure_component.json').then(r=>r.json()),
+  fetch('report/album_info.json').then(r=>r.json()),
+  fetch('report/satisfaction.json').then(r=>r.json()).catch(()=>({})),
+  fetch('/manifest.json').then(r=>r.json()).catch(()=>({photos:[],extra:[]}))
+]).then(([t,c,a,s,m])=>{
+  DATA={ticket:t,comp:c,album:a,satis:s};
+  PHOTOS=m.photos||[];EXTRA=m.extra||[];
+  renderInfo();renderPhotos();buildPanoList();
+}).catch(e=>{renderInfo();renderPhotos();buildPanoList();});
+</script></body></html>
